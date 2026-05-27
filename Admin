@@ -1,0 +1,235 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "Delta Hub | Premium Script",
+   LoadingTitle = "Carregando Funções...",
+   LoadingSubtitle = "by Gemini",
+   ConfigurationSaving = {
+      Enabled = false
+   },
+   Discord = {
+      Enabled = false
+   },
+   KeySystem = false
+})
+
+-- Variáveis de Controle
+local Player = game.Players.LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+
+Player.CharacterAdded:Connect(function(char)
+    Character = char
+    Humanoid = char:WaitForChild("Humanoid")
+end)
+
+-- Configurações Padrão
+local flySpeed = 50
+local flying = false
+local infiniteJump = false
+local walkSpeedValue = 16
+local speedEnabled = false
+local noclip = false
+local espEnabled = false
+
+-- Criando as Abas
+local MainTab = Window:CreateTab("Movimentação", 4483362458)
+local VisualsTab = Window:CreateTab("Visuais", 4483362458)
+
+-------------------------------------------------------------------------------
+-- [FUNÇÃO: VOAR]
+-------------------------------------------------------------------------------
+local BodyGyro, BodyVelocity
+local function startFlying()
+    local CurrentCamera = workspace.CurrentCamera
+    BodyGyro = Instance.new("BodyGyro")
+    BodyGyro.maxTorque = Vector3.new(1, 1, 1) * math.huge
+    BodyGyro.P = 10000
+    BodyGyro.cframe = Character.HumanoidRootPart.CFrame
+    BodyGyro.Parent = Character.HumanoidRootPart
+
+    BodyVelocity = Instance.new("BodyVelocity")
+    BodyVelocity.maxForce = Vector3.new(1, 1, 1) * math.huge
+    BodyVelocity.velocity = Vector3.new(0, 0.1, 0)
+    BodyVelocity.Parent = Character.HumanoidRootPart
+
+    task.spawn(function()
+        while flying and Character and Character:FindFirstChild("HumanoidRootPart") do
+            task.wait()
+            Humanoid.PlatformStand = true
+            local moveDirection = Humanoid.MoveDirection
+            BodyVelocity.velocity = moveDirection * flySpeed
+            BodyGyro.cframe = CurrentCamera.CFrame
+            
+            if moveDirection.Magnitude == 0 then
+                BodyVelocity.velocity = Vector3.new(0, 0, 0)
+            end
+        end
+        if BodyGyro then BodyGyro:Destroy() end
+        if BodyVelocity then BodyVelocity:Destroy() end
+        if Humanoid then Humanoid.PlatformStand = false end
+    end)
+end
+
+MainTab:CreateToggle({
+   Name = "Voar",
+   CurrentValue = false,
+   Callback = function(Value)
+      flying = Value
+      if flying then
+          startFlying()
+      end
+   end,
+})
+
+MainTab:CreateSlider({
+   Name = "Velocidade do Voo",
+   Range = {1, 1000},
+   Increment = 1,
+   CurrentValue = 50,
+   Callback = function(Value)
+      flySpeed = Value
+   end,
+})
+
+-------------------------------------------------------------------------------
+-- [FUNÇÃO: CORRER]
+-------------------------------------------------------------------------------
+task.spawn(function()
+    while task.wait(0.1) do
+        if Humanoid then
+            if speedEnabled then
+                Humanoid.WalkSpeed = walkSpeedValue
+            else
+                Humanoid.WalkSpeed = 16 -- Velocidade padrão do Roblox
+            end
+        end
+    end
+end)
+
+MainTab:CreateToggle({
+   Name = "Super Velocidade (Correr)",
+   CurrentValue = false,
+   Callback = function(Value)
+      speedEnabled = Value
+   end,
+})
+
+MainTab:CreateSlider({
+   Name = "Velocidade de Corrida",
+   Range = {1, 1000},
+   Increment = 1,
+   CurrentValue = 16,
+   Callback = function(Value)
+      walkSpeedValue = Value
+   end,
+})
+
+-------------------------------------------------------------------------------
+-- [FUNÇÃO: PULO INFINITO]
+-------------------------------------------------------------------------------
+game:GetService("UserInputService").JumpRequest:Connect(function()
+    if infiniteJump and Character and Character:FindFirstChildOfClass("Humanoid") then
+        Character:FindFirstChildOfClass("Humanoid"):ChangeState("Jumping")
+    end
+end)
+
+MainTab:CreateToggle({
+   Name = "Pulo Infinito",
+   CurrentValue = false,
+   Callback = function(Value)
+      infiniteJump = Value
+   end,
+})
+
+-------------------------------------------------------------------------------
+-- [FUNÇÃO: NOCLIP]
+-------------------------------------------------------------------------------
+game:GetService("RunService").Stepped:Connect(function()
+    if noclip and Character then
+        for _, part in pairs(Character:GetChildren()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
+
+MainTab:CreateToggle({
+   Name = "Noclip (Atravessar Paredes)",
+   CurrentValue = false,
+   Callback = function(Value)
+      noclip = Value
+   end,
+})
+
+-------------------------------------------------------------------------------
+-- [FUNÇÃO: ESP (AUTO-REFRESH SE ENTRAR/SAIR)]
+-------------------------------------------------------------------------------
+local function createESP(player)
+    if player == Player then return end
+
+    local function applyHighlight(char)
+        if not char then return end
+        
+        -- Remove ESP antigo se já existir
+        if char:FindFirstChild("ESPHighlight") then
+            char.ESPHighlight:Destroy()
+        end
+        
+        if espEnabled then
+            local highlight = Instance.new("Highlight")
+            highlight.Name = "ESPHighlight"
+            highlight.FillColor = Color3.fromRGB(255, 0, 0)
+            highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+            highlight.FillTransparency = 0.5
+            highlight.OutlineTransparency = 0
+            highlight.Adornee = char
+            highlight.Parent = char
+        end
+    end
+
+    if player.Character then
+        applyHighlight(player.Character)
+    end
+    player.CharacterAdded:Connect(applyHighlight)
+end
+
+-- Monitora quem entra no jogo
+game.Players.PlayerAdded:Connect(function(player)
+    if espEnabled then
+        createESP(player)
+    end
+end)
+
+-- Limpa e redesenha o ESP quando ativado/desativado
+local function refreshESP()
+    for _, player in pairs(game.Players:GetPlayers()) do
+        if player.Character then
+            if espEnabled then
+                createESP(player)
+            else
+                if player.Character:FindFirstChild("ESPHighlight") then
+                    player.Character.ESPHighlight:Destroy()
+                end
+            end
+        end
+    end
+end
+
+VisualsTab:CreateToggle({
+   Name = "Ativar ESP (Jogadores)",
+   CurrentValue = false,
+   Callback = function(Value)
+      espEnabled = Value
+      refreshESP()
+   end,
+})
+
+-- Inicializa as notificações do Rayfield
+Rayfield:Notify({
+   Title = "Script Carregado!",
+   Content = "Aproveite as funções no Delta.",
+   Duration = 5,
+   Image = 4483362458,
+})
